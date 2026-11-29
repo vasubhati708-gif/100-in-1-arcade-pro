@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>100-in-1 Arcade Pro</title>
+<link rel="manifest" href="vasu.json" />
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("vasu.js");</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{margin:0;font-family:system-ui,sans-serif;background:#070a12;color:#f8fafc;display:flex;flex-direction:column;min-height:100dvh;overflow-x:hidden}
+header{background:#111827;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1f2937}
+header h1{margin:0;font-size:1.05rem;color:#38bdf8}
+button{background:#1f2937;color:#fff;border:1px solid #374151;padding:7px 11px;border-radius:8px;font-size:.85rem;font-weight:600;cursor:pointer}
+button.pri{background:#2563eb;border-color:#3b82f6} button.gold{background:#d97706;border-color:#f59e0b} button.red{background:#dc2626;border-color:#ef4444}
+#hub{padding:12px;max-width:640px;width:100%;margin:0 auto;flex:1}
+.bar{display:flex;justify-content:space-between;background:#111827;padding:8px 12px;border-radius:8px;margin-bottom:8px;font-size:.82rem;color:#9ca3af}
+.bar b{color:#38bdf8} select{width:100%;padding:10px;border-radius:8px;border:1px solid #374151;background:#111827;color:#fff;margin-bottom:10px;font-size:.95rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;max-height:73dvh;overflow-y:auto}
+.card{background:#161f33;border:1px solid #263248;border-radius:10px;padding:10px;cursor:pointer}
+.card.lock{opacity:.82;border-color:#4b5563} .num{font-size:.7rem;color:#94a3b8;display:flex;justify-content:space-between}
+.title{font-size:.9rem;font-weight:700;margin:3px 0} .sub{font-size:.7rem;color:#cbd5e1} .best{font-size:.7rem;color:#facc15;font-weight:700;margin-top:3px}
+#play{display:none;flex-direction:column;align-items:center;justify-content:center;flex:1;padding:8px}
+#hud{display:flex;justify-content:space-between;width:min(96vw,420px);margin-bottom:6px;font-weight:700;font-size:.86rem}
+.arena{position:relative;width:min(96vw,420px);height:min(96vw,420px)}
+canvas{background:#060911;border:2px solid #334155;border-radius:14px;width:100%;height:100%;touch-action:none;display:block}
+#dom{display:none;width:100%;height:100%;gap:6px}
+.tile{background:#1e293b;border:1px solid #334155;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.9rem;cursor:pointer}
+.dpad{display:none;grid-template-columns:repeat(3,64px);gap:6px;margin-top:8px} .dpad button{height:46px;font-size:1.1rem}
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:50;align-items:center;justify-content:center;padding:20px}
+.mbox{background:#111827;border:1px solid #374151;border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center}
+.srow{display:flex;justify-content:space-between;align-items:center;margin:10px 0;font-size:.9rem}
+</style>
+</head>
+<body>
+<header><h1 id="htitle">100-in-1 Arcade Pro</h1><div><button id="back" style="display:none">Games</button> <button id="setbtn">⚙️</button></div></header>
+<div id="hub"><div class="bar"><span><span id="lunl">Unlocked</span>: <b id="unl">30/100</b></span><span><span id="lbest">Total Best</span>: <b id="tbest">0</b></span></div><select id="cat"></select><div class="grid" id="grid"></div></div>
+<div id="play"><div id="hud"><span id="glab">Game</span><span id="slab">Score: 0</span></div><div class="arena"><canvas id="cv" width="420" height="420"></canvas><div id="dom"></div></div><div class="dpad" id="dpad"><div></div><button data-d="U">▲</button><div></div><button data-d="L">◀</button><button data-d="D">▼</button><button data-d="R">▶</button></div><button id="rst" class="pri" style="margin-top:8px">Restart</button></div>
+<div id="modal" class="ov"><div class="mbox"><h3 id="mt" style="color:#facc15;margin:0 0 8px">Unlock</h3><p id="md" style="font-size:.88rem;color:#cbd5e1"></p><div id="mtm" style="font-size:1.3rem;font-weight:800;color:#38bdf8;margin:10px 0;display:none">5s</div><div id="mac"><button id="mc">Cancel</button> <button id="mw" class="gold">Watch Ad</button></div></div></div>
+<div id="gomodal" class="ov"><div class="mbox"><h2 id="gotitle" style="color:#ef4444;margin:0 0 6px">GAME OVER</h2><p id="goscore" style="font-size:1rem;font-weight:700;margin:8px 0"></p><p id="gobest" style="font-size:.88rem;color:#facc15;margin:0 0 16px"></p><button id="goback">Games</button> <button id="goretry" class="red">Play Again</button></div></div>
+<div id="setmodal" class="ov"><div class="mbox"><h3 id="stitle" style="color:#38bdf8;margin:0 0 12px">Settings</h3><div class="srow"><span id="lsfx">Sound FX</span><button id="tog-sfx">ON</button></div><div class="srow"><span id="lmus">Creepy Music</span><button id="tog-mus">ON</button></div><div class="srow"><span id="llang">Language</span><select id="langsel" style="width:140px;margin:0"><option value="en">English</option><option value="hi">हिन्दी</option><option value="es">Español</option><option value="fr">Français</option><option value="ar">العربية</option><option value="ru">Русский</option><option value="pt">Português</option><option value="bn">বাংলা</option><option value="ja">日本語</option><option value="de">Deutsch</option></select></div><button id="ratebtn" class="gold" style="width:100%;margin-top:10px">⭐ Rate App on Play Store</button><button id="setclose" class="pri" style="width:100%;margin-top:8px">Close</button></div></div>
+<script>
+const LANG = {
+  en:{t:"100-in-1 Arcade Pro",g:"Games",u:"Unlocked",tb:"Total Best",sc:"Score",bs:"Best",go:"GAME OVER",pa:"Play Again",st:"Settings",sfx:"Sound FX",mus:"Creepy Music",lng:"Language",rt:"⭐ Rate App on Play Store",cl:"Close",un:"Unlock",wa:"Watch Ad",ca:"Cancel",rs:"Restart",all:"All 10 Games (100 Stages)"},
+  hi:{t:"100-इन-1 आर्केड प्रो",g:"सभी गेम",u:"खुले हुए",tb:"कुल स्कोर",sc:"स्कोर",bs:"सर्वश्रेष्ठ",go:"गेम ओवर",pa:"फिर से खेलें",st:"सेटिंग्स",sfx:"साउंड",mus:"बैकग्राउंड म्यूजिक",lng:"भाषा",rt:"⭐ प्ले स्टोर पर रेट करें",cl:"बंद करें",un:"अनलॉक करें",wa:"विज्ञापन देखें",ca:"रद्द करें",rs:"रीस्टार्ट",all:"सभी 10 गेम (100 लेवल)"},
+  es:{t:"100-en-1 Arcade Pro",g:"Juegos",u:"Desbloqueado",tb:"Mejor Total",sc:"Puntos",bs:"Récord",go:"FIN DEL JUEGO",pa:"Jugar de Nuevo",st:"Ajustes",sfx:"Efectos",mus:"Música",lng:"Idioma",rt:"⭐ Calificar en Play Store",cl:"Cerrar",un:"Desbloquear",wa:"Ver Anuncio",ca:"Cancelar",rs:"Reiniciar",all:"Todos los 10 Juegos"},
+  fr:{t:"100-en-1 Arcade Pro",g:"Jeux",u:"Débloqué",tb:"Meilleur",sc:"Score",bs:"Record",go:"FIN DE PARTIE",pa:"Rejouer",st:"Paramètres",sfx:"Sons",mus:"Musique",lng:"Langue",rt:"⭐ Noter sur Play Store",cl:"Fermer",un:"Débloquer",wa:"Voir Pub",ca:"Annuler",rs:"Recommencer",all:"Les 10 Jeux"},
+  ar:{t:"أركيد 100 في 1",g:"الألعاب",u:"مفتوح",tb:"أفضل مجموع",sc:"النقاط",bs:"الأفضل",go:"انتهت اللعبة",pa:"العب مجددا",st:"الإعدادات",sfx:"المؤثرات",mus:"الموسيقى",lng:"اللغة",rt:"⭐ قيّم التطبيق",cl:"إغلاق",un:"فتح",wa:"شاهد إعلان",ca:"إلغاء",rs:"إعادة",all:"جميع الألعاب الـ 10"},
+  ru:{t:"100-в-1 Аркада Про",g:"Игры",u:"Открыто",tb:"Рекорд",sc:"Счёт",bs:"Лучший",go:"ИГРА ОКОНЧЕНА",pa:"Снова",st:"Настройки",sfx:"Звуки",mus:"Музыка",lng:"Язык",rt:"⭐ Оценить в Play Store",cl:"Закрыть",un:"Открыть",wa:"Реклама",ca:"Отмена",rs:"Заново",all:"Все 10 игр"},
+  pt:{t:"100-em-1 Arcade Pro",g:"Jogos",u:"Desbloqueado",tb:"Recorde",sc:"Pontos",bs:"Melhor",go:"FIM DE JOGO",pa:"Jogar Novamente",st:"Ajustes",sfx:"Sons",mus:"Música",lng:"Idioma",rt:"⭐ Avaliar na Play Store",cl:"Fechar",un:"Desbloquear",wa:"Ver Anúncio",ca:"Cancelar",rs:"Reiniciar",all:"Todos os 10 Jogos"},
+  bn:{t:"100-ইন-1 আর্কেড প্রো",g:"সব গেম",u:"আনলক",tb:"সেরা স্কোর",sc:"স্কোর",bs:"সেরা",go:"গেম ওভার",pa:"আবার খেলুন",st:"সেটিংস",sfx:"সাউন্ড",mus:"মিউজিক",lng:"ভাষা",rt:"⭐ রেটিং দিন",cl:"বন্ধ করুন",un:"আনলক করুন",wa:"বিজ্ঞাপন দেখুন",ca:"বাতিল",rs:"রিস্টার্ট",all:"সব ১০টি গেম"},
+  ja:{t:"100-in-1 アーケード",g:"ゲーム一覧",u:"解放済み",tb:"ハイスコア",sc:"スコア",bs:"ベスト",go:"ゲームオーバー",pa:"もう一度",st:"設定",sfx:"効果音",mus:"BGM音楽",lng:"言語",rt:"⭐ Playストアで評価",cl:"閉じる",un:"ロック解除",wa:"広告を見る",ca:"キャンセル",rs:"リスタート",all:"全10ゲーム (100ステージ)"},
+  de:{t:"100-in-1 Arcade Pro",g:"Spiele",u:"Freigeschaltet",tb:"Rekord",sc:"Punkte",bs:"Beste",go:"SPIEL VORBEI",pa:"Nochmal",st:"Einstellungen",sfx:"Ton",mus:"Musik",lng:"Sprache",rt:"⭐ Im Play Store bewerten",cl:"Schließen",un:"Freischalten",wa:"Werbung",ca:"Abbrechen",rs:"Neustart",all:"Alle 10 Spiele"}
+};
+const G = ["Snake","Brick","Pong","Flappy","Dodge","Catcher","TTT","Memory","Reflex","Math"];
+const C = ["#38bdf8","#f43f5e","#10b981","#f59e0b","#a855f7"];
+const BIOMES = [
+  {n:"Dark Forest",bg:"#07130d",acc:"#14532d",fog:"rgba(16,185,129,.08)"},
+  {n:"Flooded Cave",bg:"#061424",acc:"#0369a1",fog:"rgba(56,189,248,.1)"},
+  {n:"Toxic Swamp",bg:"#111a08",acc:"#4d7c0f",fog:"rgba(163,230,53,.09)"},
+  {n:"Haunted Crypt",bg:"#130c24",acc:"#6b21a8",fog:"rgba(192,132,252,.09)"},
+  {n:"Cursed Ruins",bg:"#1c140d",acc:"#92400e",fog:"rgba(251,191,36,.08)"},
+  {n:"Blood Abyss",bg:"#21070d",acc:"#9f1239",fog:"rgba(244,63,94,.1)"},
+  {n:"Shadow Void",bg:"#09090b",acc:"#3f3f46",fog:"rgba(161,161,170,.08)"},
+  {n:"Frozen Tomb",bg:"#081b26",acc:"#0e7490",fog:"rgba(103,232,249,.11)"},
+  {n:"Demon Pit",bg:"#240905",acc:"#b91c1c",fog:"rgba(248,113,113,.11)"},
+  {n:"Inferno Hell",bg:"#2b0602",acc:"#ea580c",fog:"rgba(251,146,60,.14)"}
+];
+const games = [];
+for (let i = 1; i <= 100; i++) {
+  const g = G.at((i - 1) % 10), lv = Math.ceil(i / 10);
+  games.push({id: i, g: g, lv: lv, c: C.at(i % 5), n: g + " #" + lv, s: BIOMES.at(lv - 1).n});
+}
+let snd = 1, mus = 1, lang = localStorage.getItem("lg4") || "en", ac = null, musInt = null, loop = null, cur = null, pend = null;
+let hs = JSON.parse(localStorage.getItem("hs4") || "{}"), ul = JSON.parse(localStorage.getItem("ul4") || "[]");
+const $ = id => document.getElementById(id), cv = $("cv"), ctx = cv.getContext("2d"), dom = $("dom"), dp = $("dpad");
+const isU = g => g.lv <= 3 || ul.indexOf(g.id) !== -1, T = () => LANG[lang] || LANG.en;
+function initAudio() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); }
+function beep(f, d, tp) {
+  if (!snd) return; initAudio();
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = tp || "sine"; o.connect(g); g.connect(ac.destination);
+  o.frequency.value = f || 440; g.gain.setValueAtTime(0.11, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + (d || 0.09)); o.start(); o.stop(ac.currentTime + (d || 0.09));
+}
+function startMusic() {
+  if (musInt) clearInterval(musInt); let step = 0; const notes = [110, 130.8, 146.8, 138.6, 110, 98, 103.8, 98];
+  musInt = setInterval(() => {
+    if (!mus || !ac || ac.state !== "running") return;
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.connect(g); g.connect(ac.destination);
+    o.frequency.value = notes.at(step % 8) * (cur ? 1 + cur.lv * 0.02 : 1); g.gain.setValueAtTime(0.035, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.45); o.start(); o.stop(ac.currentTime + 0.45); step++;
+  }, 520);
+}
+function drawScene(lv, t) {
+  const b = BIOMES.at(lv - 1); ctx.fillStyle = b.bg; ctx.fillRect(0, 0, 420, 420); ctx.fillStyle = b.acc;
+  if (lv === 2 || lv === 8) {
+    for (let i = 0; i < 7; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 70, 0); ctx.lineTo(i * 70 + 35, 28 + Math.sin(t + i) * 5); ctx.lineTo(i * 70 + 70, 0); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(i * 70, 420); ctx.lineTo(i * 70 + 35, 392); ctx.lineTo(i * 70 + 70, 420); ctx.fill();
+    }
+  } else if (lv >= 9) {
+    for (let i = 0; i < 10; i++) { const y = 420 - ((t * 40 + i * 47) % 420); ctx.beginPath(); ctx.arc((i * 53) % 420, y, 3, 0, 7); ctx.fill(); }
+  } else {
+    for (let i = 0; i < 4; i++) { const x = (i * 110 + 40) % 380, y = (i * 95 + 60) % 360; ctx.fillStyle = "#ef4444"; ctx.fillRect(x, y, 4, 3); ctx.fillRect(x + 8, y, 4, 3); }
+  }
+  ctx.fillStyle = b.fog; ctx.fillRect(0, 0, 420, 420);
+}
+function gameOver(sc) {
+  clearInterval(loop); cancelAnimationFrame(loop);
+  beep(280, 0.15, "sawtooth"); setTimeout(() => beep(190, 0.25, "sawtooth"), 140);
+  $("gotitle").textContent = T().go; $("goscore").textContent = T().sc + ": " + sc; $("gobest").textContent = T().bs + ": " + (hs[cur.id] || 0);
+  $("gomodal").style.display = "flex";
+}
+function applyLang() {
+  const t = T(); $("htitle").textContent = t.t; $("back").textContent = t.g; $("lunl").textContent = t.u; $("lbest").textContent = t.tb; $("rst").textContent = t.rs;
+  $("stitle").textContent = t.st; $("lsfx").textContent = t.sfx; $("lmus").textContent = t.mus; $("llang").textContent = t.lng; $("ratebtn").textContent = t.rt; $("setclose").textContent = t.cl;
+  $("mc").textContent = t.ca; $("mw").textContent = t.wa; $("goback").textContent = t.g; $("goretry").textContent = t.pa;
+  const curVal = $("cat").value || "ALL";
+  $("cat").innerHTML = `<option value="ALL">${t.all}</option>` + G.map((g, i) => `<option value="${g}">${i + 1}. ${g}</option>`).join("");
+  $("cat").value = curVal; render();
+}
+function upStats() {
+  let s = 0, u = 0; games.forEach(g => { s += (hs[g.id] || 0); if (isU(g)) u++; });
+  $("tbest").textContent = s; $("unl").textContent = u + "/100";
+}
+function addSc(v) {
+  if (v > (hs[cur.id] || 0)) {
+    hs[cur.id] = v; localStorage.setItem("hs4", JSON.stringify(hs)); upStats();
+    if (v >= 40 && cur.lv < 10 && ul.indexOf(cur.id + 10) === -1) { ul.push(cur.id + 10); localStorage.setItem("ul4", JSON.stringify(ul)); upStats(); }
+  }
+  $("slab").textContent = T().sc + ": " + v + " | " + T().bs + ": " + (hs[cur.id] || 0);
+}
+function render() {
+  upStats(); const c = $("cat").value; $("grid").innerHTML = "";
+  games.filter(g => c === "ALL" || g.g === c).forEach(g => {
+    const o = isU(g), d = document.createElement("div"); d.className = "card" + (o ? "" : " lock");
+    d.innerHTML = `<div class="num"><span>#${g.id}</span><span>${o ? "▶" : "🔒 AD"}</span></div><div class="title" style="color:${g.c}">${g.n}</div><div class="sub">${g.s}</div><div class="best">${T().bs}: ${hs[g.id] || 0}</div>`;
+    d.onclick = () => { initAudio(); if (o) go(g.id); else { pend = g.id; $("mt").textContent = T().un + " " + g.n; $("md").textContent = g.n + " (" + g.s + ")"; $("mtm").style.display = "none"; $("mac").style.display = "block"; $("modal").style.display = "flex"; } };
+    $("grid").appendChild(d);
+  });
+}
+$("mc").onclick = () => { $("modal").style.display = "none"; };
+$("mw").onclick = () => {
+  $("mac").style.display = "none"; $("mtm").style.display = "block"; let s = 5; $("mtm").textContent = "Ad: " + s + "s";
+  const t = setInterval(() => {
+    s--; if (s > 0) $("mtm").textContent = "Ad: " + s + "s";
+    else { clearInterval(t); if (pend && ul.indexOf(pend) === -1) { ul.push(pend); localStorage.setItem("ul4", JSON.stringify(ul)); } beep(760, 0.2); $("modal").style.display = "none"; render(); if (pend) go(pend); }
+  }, 1000);
+};
+$("cat").onchange = render; $("setbtn").onclick = () => { $("setmodal").style.display = "flex"; }; $("setclose").onclick = () => { $("setmodal").style.display = "none"; };
+$("tog-sfx").onclick = () => { snd = !snd; $("tog-sfx").textContent = snd ? "ON" : "OFF"; }; $("tog-mus").onclick = () => { mus = !mus; $("tog-mus").textContent = mus ? "ON" : "OFF"; };
+$("langsel").value = lang; $("langsel").onchange = e => { lang = e.target.value; localStorage.setItem("lg4", lang); applyLang(); };
+$("ratebtn").onclick = () => { window.open("https://google.com", "_blank"); };
+$("rst").onclick = () => cur && go(cur.id); $("goretry").onclick = () => { $("gomodal").style.display = "none"; if (cur) go(cur.id); };
+$("goback").onclick = $("back").onclick = () => { clearInterval(loop); cancelAnimationFrame(loop); $("gomodal").style.display = "none"; $("play").style.display = "none"; $("back").style.display = "none"; $("hub").style.display = "block"; render(); };
+function setTrack(fn) { window.onpointermove = e => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * 420; fn(Math.max(0, Math.min(420, x))); }; }
+function go(id) {
+  clearInterval(loop); cancelAnimationFrame(loop); window.onpointermove = null; cur = games.at(id - 1); $("hub").style.display = "none"; $("play").style.display = "flex"; $("back").style.display = "inline-block";
+  $("glab").textContent = cur.n + " (" + cur.s + ")"; $("slab").textContent = T().sc + ": 0 | " + T().bs + ": " + (hs[id] || 0);
+  cv.style.display = "none"; dom.style.display = "none"; dp.style.display = "none"; cv.onclick = cv.ontouchstart = cv.ontouchmove = null;
+  const lv = cur.lv, c = cur.c, g = cur.g; let tm = 0;
+  if (g === "Snake") {
+    cv.style.display = "block"; dp.style.display = "grid"; const w = [];
+    if (lv === 2) for (let y = 7; y < 14; y++) w.push({x: 10, y});
+    else if (lv === 3) for (let x = 5; x < 16; x++) w.push({x, y: 6}, {x, y: 14});
+    else if (lv === 4) "4,15".split(",").map(Number).forEach(a => "4,15".split(",").map(Number).forEach(b => w.push({x: a, y: b}, {x: a + 1, y: b}, {x: a, y: b + 1})));
+    else if (lv === 5) for (let i = 5; i < 16; i++) if (i !== 10) w.push({x: i, y: 10}, {x: 10, y: i});
+    else if (lv === 6) for (let y = 0; y < 21; y++) if (y < 7 || y > 13) w.push({x: 10, y});
+    else if (lv === 7) for (let x = 4; x < 17; x++) w.push({x, y: 5}, {x, y: 15});
+    else if (lv === 8) for (let x = 6; x < 15; x++) w.push({x, y: 10});
+    else if (lv === 9) for (let i = 5; i < 16; i++) if (i !== 10) w.push({x: i, y: 5}, {x: i, y: 15}, {x: 5, y: i}, {x: 15, y: i});
+    else if (lv === 10) { for (let i = 0; i < 21; i++) if (i !== 10) w.push({x: i, y: 0}, {x: i, y: 20}, {x: 0, y: i}, {x: 20, y: i}); for (let x = 7; x < 14; x++) w.push({x, y: 10}); }
+    let sn = [{x: 3, y: 3}, {x: 2, y: 3}, {x: 1, y: 3}], dr = {x: 1, y: 0}, nd = {x: 1, y: 0}, sc = 0, tk = 0;
+    const sp = () => { let f; do { f = {x: Math.floor(Math.random() * 21), y: Math.floor(Math.random() * 21)}; } while (w.some(a => a.x === f.x && a.y === f.y) || sn.some(a => a.x === f.x && a.y === f.y)); return f; };
+    let fd = sp();
+    const setD = d => { if (d === "U" && !dr.y) nd = {x: 0, y: -1}; if (d === "D" && !dr.y) nd = {x: 0, y: 1}; if (d === "L" && !dr.x) nd = {x: -1, y: 0}; if (d === "R" && !dr.x) nd = {x: 1, y: 0}; };
+    dp.querySelectorAll("button").forEach(b => b.onclick = () => setD(b.dataset.d));
+    let sx = 0, sy = 0; cv.ontouchstart = e => { sx = e.touches.item(0).clientX; sy = e.touches.item(0).clientY; };
+    cv.ontouchmove = e => { const t = e.touches.item(0), dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 18 || Math.abs(dy) > 18) { Math.abs(dx) > Math.abs(dy) ? setD(dx > 0 ? "R" : "L") : setD(dy > 0 ? "D" : "U"); sx = t.clientX; sy = t.clientY; } };
+    const run = () => {
+      tk++; dr = nd; if (lv === 8 && tk % 5 === 0) w.forEach(a => a.x = (a.x + 1) % 21);
+      const h0 = sn.at(0), hd = {x: (h0.x + dr.x + 21) % 21, y: (h0.y + dr.y + 21) % 21};
+      if (w.some(a => a.x === hd.x && a.y === hd.y) || sn.some(a => a.x === hd.x && a.y === hd.y)) return gameOver(sc);
+      sn.unshift(hd); if (hd.x === fd.x && hd.y === fd.y) { sc += 10; addSc(sc); beep(620); fd = sp(); } else sn.pop();
+      drawScene(lv, tk * 0.1);
+      w.forEach(a => { ctx.fillStyle = "#64748b"; ctx.fillRect(a.x * 20 + 1, a.y * 20 + 1, 18, 18); ctx.fillStyle = "#cbd5e1"; ctx.fillRect(a.x * 20 + 2, a.y * 20 + 2, 14, 4); });
+      ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(fd.x * 20 + 10, fd.y * 20 + 11, 8, 0, 7); ctx.fill(); ctx.fillStyle = "#22c55e"; ctx.fillRect(fd.x * 20 + 9, fd.y * 20 + 1, 4, 4);
+      sn.forEach((s, i) => {
+        const rad = i === 0 ? 10 : Math.max(5.5, 9.5 - i * 0.15); ctx.fillStyle = i === 0 ? "#fff" : c; ctx.beginPath(); ctx.arc(s.x * 20 + 10, s.y * 20 + 10, rad, 0, 7); ctx.fill();
+        if (i === 0) { ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x * 20 + 10, s.y * 20 + 10); ctx.lineTo(s.x * 20 + 10 + dr.x * 14, s.y * 20 + 10 + dr.y * 14); ctx.stroke(); ctx.fillStyle = "#000"; ctx.fillRect(s.x * 20 + 6, s.y * 20 + 7, 3, 3); ctx.fillRect(s.x * 20 + 11, s.y * 20 + 7, 3, 3); }
+      });
+      loop = setTimeout(run, Math.max(70, 175 - lv * 5 - sc * 0.25));
+    }; run();
+  } else if (g === "Brick") {
+    cv.style.display = "block"; let px = 160, pw = Math.max(66, 110 - lv * 3), bx = 210, by = 300, dx = 2.2, dy = -2.2, sc = 0, br = [];
+    for (let r = 0; r < 5; r++) for (let x = 0; x < 6; x++) { if (lv % 3 === 0 && (r + x) % 2) continue; const st = lv >= 5 && r === 4 && (x === 1 || x === 4); br.push({x: x * 68 + 8, y: r * 24 + 28, hp: st ? 99 : (r === 0 && lv > 3 ? 2 : 1), st}); }
+    setTrack(x => px = x - pw / 2);
+    const step = () => {
+      tm += 0.03; const sp = 1 + sc * 0.0015; bx += dx * sp; by += dy * sp;
+      if (bx < 8 || bx > 412) dx = -dx; if (by < 8) dy = -dy;
+      if (by > 385 && bx > px && bx < px + pw) { dx = ((bx - (px + pw / 2)) / (pw / 2)) * 3.6; dy = -Math.abs(dy); beep(500); }
+      if (by > 420) return gameOver(sc);
+      br.forEach(b => { if (b.hp > 0 && bx > b.x && bx < b.x + 62 && by > b.y && by < b.y + 18) { if (!b.st) { b.hp--; sc += 10; addSc(sc); } dy = -dy; beep(b.st ? 260 : 660); } });
+      drawScene(lv, tm); ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(px, 395, pw, 12, 6); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx, by, 8, 0, 7); ctx.fill();
+      br.forEach(b => { if (b.hp > 0) { ctx.fillStyle = b.st ? "#64748b" : (b.hp > 1 ? "#ec4899" : "#f59e0b"); ctx.fillRect(b.x, b.y, 62, 17); } });
+      loop = requestAnimationFrame(step);
+    }; step();
+  } else if (g === "Pong") {
+    cv.style.display = "block"; let px = 160, ax = 160, pw = Math.max(64, 105 - lv * 3), bx = 210, by = 210, dx = 2.3, dy = 2.3, sc = 0;
+    setTrack(x => px = x - pw / 2);
+    const step = () => {
+      tm += 0.03; const sp = 1 + sc * 0.0015; bx += dx * sp; by += dy * sp; ax += (bx - (ax + pw / 2)) * (0.035 + lv * 0.008);
+      if (bx < 8 || bx > 412) dx = -dx; if (by < 28 && bx > ax && bx < ax + pw) { dy = Math.abs(dy); beep(420); }
+      if (by < 0) { sc += 20; addSc(sc); bx = by = 210; dy = 2.3; beep(720); }
+      if (by > 385 && bx > px && bx < px + pw) { dy = -Math.abs(dy); sc += 5; addSc(sc); beep(540); }
+      if (by > 420) return gameOver(sc);
+      drawScene(lv, tm); ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.roundRect(ax, 14, pw, 12, 6); ctx.fill();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(px, 394, pw, 12, 6); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx, by, 9, 0, 7); ctx.fill(); loop = requestAnimationFrame(step);
+    }; step();
+  } else if (g === "Flappy") {
+    cv.style.display = "block"; let y = 210, vy = 0, px = 420, gp = 130, gd = 1, sc = 0, gs = Math.max(105, 155 - lv * 4);
+    cv.onclick = () => { vy = -5.2; beep(520); };
+    const step = () => {
+      tm += 0.03; const sp = 2.2 + sc * 0.008; vy += 0.25; y += vy; px -= sp;
+      if (lv >= 4) { gp += gd * lv * 0.14; if (gp < 45 || gp > 230) gd *= -1; }
+      if (px < -48) { px = 420; gp = 50 + Math.random() * 160; sc += 10; addSc(sc); beep(700); }
+      if (y < 0 || y > 420 || (px < 82 && px > 32 && (y < gp || y > gp + gs))) return gameOver(sc);
+      drawScene(lv, tm); ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.moveTo(42, y); ctx.lineTo(30, y - 6); ctx.lineTo(30, y + 6); ctx.fill();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(60, y, 16, 10, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(66, y - 2, 4, 0, 7); ctx.fill();
+      ctx.fillStyle = "#10b981"; ctx.fillRect(px, 0, 46, gp); ctx.fillRect(px, gp + gs, 46, 420); loop = requestAnimationFrame(step);
+    }; step();
+  } else if (g === "Dodge") {
+    cv.style.display = "block"; let px = 210, sc = 0, mt = [];
+    for (let i = 0; i < Math.min(6, 1 + Math.ceil(lv / 2)); i++) mt.push({x: Math.random() * 380 + 20, y: -i * 100, vy: 2.2 + Math.random() * 1.2, r: 11 + (i % 3) * 4});
+    setTrack(x => px = x);
+    const step = () => {
+      tm += 0.03; const sp = 1 + sc * 0.002; drawScene(lv, tm);
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(px, 368); ctx.lineTo(px - 16, 402); ctx.lineTo(px + 16, 402); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(px, 388, 5, 0, 7); ctx.fill();
+      for (let i = 0; i < mt.length; i++) {
+        const m = mt.at(i); m.y += m.vy * sp;
+        if (m.y > 430) { m.y = -20; m.x = Math.random() * 380 + 20; sc += 5; addSc(sc); beep(520); }
+        if (Math.hypot(px - m.x, 388 - m.y) < m.r + 12) return gameOver(sc);
+        ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 7); ctx.fill();
+      }
+      loop = requestAnimationFrame(step);
+    }; step();
+  } else if (g === "Catcher") {
+    cv.style.display = "block"; let px = 170, sc = 0, st = [{x: 120, y: 0, vy: 2.3, bad: 0}, {x: 290, y: -170, vy: 2.6, bad: lv >= 3}];
+    setTrack(x => px = x - 42);
+    const step = () => {
+      tm += 0.03; const sp = 1 + sc * 0.0015; drawScene(lv, tm); ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(px, 390, 84, 16, 6); ctx.fill();
+      for (let i = 0; i < st.length; i++) {
+        const s = st.at(i); s.y += s.vy * sp;
+        if (s.y > 380 && s.x > px && s.x < px + 84) { if (s.bad) return gameOver(sc); sc += 10; addSc(sc); beep(680); s.y = -20; s.x = 25 + Math.random() * 370; }
+        else if (s.y > 425) { if (!s.bad) return gameOver(sc); s.y = -20; s.x = 25 + Math.random() * 370; }
+        ctx.fillStyle = s.bad ? "#ef4444" : "#facc15"; ctx.beginPath(); ctx.arc(s.x, s.y, 11, 0, 7); ctx.fill();
+      }
+      loop = requestAnimationFrame(step);
+    }; step();
+  } else if (g === "TTT") {
+    dom.style.display = "grid"; dom.style.gridTemplateColumns = "repeat(3,1fr)"; let b = Array(9).fill(""), act = 1;
+    const wins = ["0,1,2","3,4,5","6,7,8","0,3,6","1,4,7","2,5,8","0,4,8","2,4,6"].map(s => s.split(",").map(Number));
+    const chk = p => wins.some(w => w.every(i => b.at(i) === p)); dom.innerHTML = "";
+    for (let i = 0; i < 9; i++) {
+      const cl = document.createElement("div"); cl.className = "tile";
+      cl.onclick = () => {
+        if (!act || b.at(i) !== "") return; b.splice(i, 1, "X"); cl.textContent = "X"; cl.style.color = c; beep(520);
+        if (chk("X")) { addSc((hs[id] || 0) + lv * 20); $("glab").textContent = "You Win!"; beep(740, 0.25); act = 0; return; }
+        const em = b.map((v, x) => v === "" ? x : null).filter(v => v !== null);
+        if (!em.length) { $("glab").textContent = "Draw!"; act = 0; return; }
+        let mv = em.at(Math.floor(Math.random() * em.length));
+        if (lv >= 3) for (const m of ["O", "X"]) for (const x of em) { b.splice(x, 1, m); if (chk(m)) mv = x; b.splice(x, 1, ""); }
+        b.splice(mv, 1, "O"); dom.children.item(mv).textContent = "O"; dom.children.item(mv).style.color = "#f87171";
+        if (chk("O")) gameOver(hs[id] || 0);
+      }; dom.appendChild(cl);
+    }
+  } else if (g === "Memory") {
+    dom.style.display = "grid"; dom.style.gridTemplateColumns = "repeat(4,1fr)";
+    const ic = ["★","▲","●","■","♦","♣","♠","♥"].slice(0, lv <= 5 ? 6 : 8), dk = ic.concat(ic).sort(() => Math.random() - 0.5); let op = [], mt = 0; dom.innerHTML = "";
+    dk.forEach(s => {
+      const d = document.createElement("div"); d.className = "tile"; d.textContent = "?";
+      d.onclick = () => {
+        if (op.length === 2 || d.textContent !== "?") return; d.textContent = s; d.style.color = c; beep(480); op.push({d, s});
+        if (op.length === 2) { if (op.at(0).s === op.at(1).s) { mt += 2; addSc(mt * 10); beep(720); op = []; } else setTimeout(() => { op.forEach(o => o.d.textContent = "?"); op = []; }, 420); }
+      }; dom.appendChild(d);
+    });
+  } else if (g === "Reflex") {
+    cv.style.display = "block"; let tx = 210, ty = 210, r = Math.max(20, 42 - lv * 1.8), sc = 0;
+    cv.onclick = e => { const rc = cv.getBoundingClientRect(), x = ((e.clientX - rc.left) / rc.width) * 420, y = ((e.clientY - rc.top) / rc.height) * 420; if (Math.hypot(x - tx, y - ty) <= r + 10) { sc += 10; addSc(sc); beep(620); tx = 45 + Math.random() * 330; ty = 45 + Math.random() * 330; } };
+    loop = setInterval(() => { tm += 0.05; drawScene(lv, tm); ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(tx, ty, r, 0, 7); ctx.stroke(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(tx, ty, r * 0.55, 0, 7); ctx.fill(); }, 50);
+  } else {
+    dom.style.display = "grid"; dom.style.gridTemplateColumns = "repeat(2,1fr)"; let sc = 0;
+    const nq = () => {
+      const a = Math.floor(Math.random() * (8 + lv * 5)) + 2, b = Math.floor(Math.random() * (8 + lv * 5)) + 2, ans = lv >= 6 ? a * b : a + b;
+      $("glab").textContent = a + (lv >= 6 ? " × " : " + ") + b + " = ?"; dom.innerHTML = "";
+      [ans, ans + 2, ans - 1, ans + 5].sort(() => Math.random() - 0.5).forEach(o => {
+        const bt = document.createElement("div"); bt.className = "tile"; bt.textContent = o;
+        bt.onclick = () => { if (o === ans) { sc += 10; addSc(sc); beep(660); nq(); } else gameOver(sc); };
+        dom.appendChild(bt);
+      });
+    }; nq();
+  }
+}
+startMusic(); applyLang();
+</script>
+</body>
+</html>
+
